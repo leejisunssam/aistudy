@@ -405,8 +405,9 @@
     <div class="panel">
       <div class="panel-head">
         <h2 id="attTitle">🗓️ 출석부 <span class="count-badge" id="attCount">0차시</span></h2>
+        <button class="btn small" id="copyAttendanceBtn" type="button">📋 한글용 표 복사</button>
       </div>
-      <p class="hint">가로줄은 선생님, 세로줄은 날짜예요. 칸을 눌러 출석·지각·조퇴·출장·결석을 고르면 한꺼번에 기록돼요. 표 아래 “＋ 차시 추가”를 눌러 날짜를 골라 차시를 늘리고, 날짜 옆 × 로 잘못 넣은 차시를 지울 수 있어요. 맨 아래 줄에는 선생님별 총 출석일수가 숫자로 나와요.</p>
+      <p class="hint">가로줄은 선생님, 세로줄은 날짜예요. 칸을 눌러 출석·지각·조퇴·출장·결석을 고르면 한꺼번에 기록돼요. 표 아래 “＋ 차시 추가”를 눌러 날짜를 골라 차시를 늘리고, 날짜 옆 × 로 잘못 넣은 차시를 지울 수 있어요. 맨 아래 줄에는 선생님별 총 출석일수가 숫자로 나와요. <b>“한글용 표 복사”</b>를 누른 뒤 한글 문서에서 붙여넣기(Ctrl+V)하면 표 모양 그대로 들어갑니다.</p>
       <div class="att-table-wrap" id="attTableWrap"></div>
       <div class="empty" id="attEmpty">선생님 명단을 먼저 추가하면 여기에 출석표가 생겨요.<br />담벼락 탭의 “＋ 선생님 추가”에서 추가해 주세요.</div>
     </div>
@@ -794,6 +795,110 @@
     });
     return n;
   }
+
+  /* ---------- 한글에 표로 붙여넣을 수 있게 복사 ---------- */
+  function fmtDateFull(iso){
+    var d = new Date(iso + "T00:00:00");
+    if (isNaN(d.getTime())) return iso;
+    var days = ["일","월","화","수","목","금","토"];
+    return d.getFullYear() + ". " + (d.getMonth() + 1) + ". " + d.getDate() + ". (" + days[d.getDay()] + ")";
+  }
+  function cleanCell(v){
+    return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
+  }
+  /* 화면 출석부와 같은 모양의 행렬을 만든다: [차시, 날짜, 선생님…] + 차시별 줄 + 총 출석일수 줄 */
+  function attendanceMatrix(){
+    var rows = [];
+    var header = ["차시", "날짜"];
+    state.teachers.forEach(function(t){ header.push(cleanCell(t.name)); });
+    rows.push(header);
+    sortedSessions().forEach(function(sess, idx){
+      var row = [(idx + 1) + "차시", fmtDateFull(sess.date)];
+      state.teachers.forEach(function(t){ row.push(sess.records[t.id] || ""); });
+      rows.push(row);
+    });
+    var total = ["총 출석일수", ""];
+    state.teachers.forEach(function(t){ total.push(String(presentCount(t.id))); });
+    rows.push(total);
+    return rows;
+  }
+  function attendanceTableHtml(rows){
+    var cell = "border:1px solid #666;padding:6px 10px;text-align:center;vertical-align:middle;";
+    var html = '<table style="border-collapse:collapse;font-family:\'Malgun Gothic\',\'맑은 고딕\',sans-serif;font-size:10pt;">';
+    rows.forEach(function(row, r){
+      var isHead = r === 0;
+      var isTotal = r === rows.length - 1 && rows.length > 1;
+      html += "<tr>";
+      row.forEach(function(v, c){
+        if (isTotal && c === 1) return; /* 총 출석일수 칸은 차시·날짜 두 칸을 합친다 */
+        var tag = isHead ? "th" : "td";
+        var style = cell;
+        if (isHead) style += "background-color:#e3f4ee;font-weight:bold;";
+        if (isTotal) style += "background-color:#e3f4ee;font-weight:bold;";
+        if (c === 1 && !isHead && !isTotal) style += "white-space:nowrap;";
+        var span = (isTotal && c === 0) ? ' colspan="2"' : "";
+        html += "<" + tag + span + ' style="' + style + '">' + esc(v) + "</" + tag + ">";
+      });
+      html += "</tr>";
+    });
+    return html + "</table>";
+  }
+  function fallbackCopy(html, text){
+    /* ClipboardItem을 못 쓰는 브라우저에서는 표를 잠깐 화면에 놓고 선택해 복사한다 */
+    var holder = document.createElement("div");
+    holder.innerHTML = html;
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(holder);
+    var ok = false;
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(holder);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      ok = document.execCommand("copy");
+      sel.removeAllRanges();
+    } catch (e) { ok = false; }
+    document.body.removeChild(holder);
+    if (ok) return Promise.resolve(true);
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text).then(function(){ return true; }, function(){ return false; });
+    }
+    return Promise.resolve(false);
+  }
+  $("copyAttendanceBtn").addEventListener("click", function(){
+    var btn = this;
+    if (!loaded){ toast("기록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요."); return; }
+    if (!state.teachers.length){ toast("선생님 명단이 비어 있어 복사할 표가 없어요."); return; }
+    var rows = attendanceMatrix();
+    var html = attendanceTableHtml(rows);
+    var text = rows.map(function(row){ return row.join("\t"); }).join("\r\n");
+    var done = function(ok){
+      btn.disabled = false;
+      if (ok){
+        var label = btn.textContent;
+        btn.textContent = "✓ 복사됐어요";
+        setTimeout(function(){ btn.textContent = label; }, 2200);
+        toast("출석부를 표로 복사했어요. 한글에서 붙여넣기(Ctrl+V) 하세요.");
+      } else {
+        toast("복사에 실패했어요. 브라우저에서 클립보드 사용을 허용한 뒤 다시 눌러 주세요.");
+      }
+    };
+    btn.disabled = true;
+    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write){
+      var item = new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" })
+      });
+      navigator.clipboard.write([item]).then(
+        function(){ done(true); },
+        function(){ fallbackCopy(html, text).then(done); }
+      );
+    } else {
+      fallbackCopy(html, text).then(done);
+    }
+  });
   function renderAttendance(){
     var wrap = $("attTableWrap");
     var sessions = sortedSessions();
