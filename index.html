@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>AI 미니앱 전학공 담벼락</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root{
+    --board:#dff3ec; --board-dot:#bfe3d6; --ink:#17352e; --muted:#5b7269;
+    --card:#ffffff; --line:#cfe5dc; --accent:#0e7c66; --accent-ink:#ffffff;
+    --accent-soft:#e3f4ee; --warn:#b45309; --warn-soft:#fef3e2;
+    --danger:#b3261e; --chip:#ffffff; --input:#ffffff; --shadow:0 10px 28px rgba(23,53,46,.12);
+    --pink:#e75480; --amber:#e8930c; --blue:#2f6fed; --violet:#7c4dff; --teal:#0e9594;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --board:#10201b; --board-dot:#1d352c; --ink:#e6f2ed; --muted:#9db8ad;
+      --card:#1a2c26; --line:#2c463c; --accent:#2fbf9b; --accent-ink:#06231b;
+      --accent-soft:#173a30; --warn:#f2b25c; --warn-soft:#3a2a14;
+      --danger:#ff8a80; --chip:#1a2c26; --input:#13231e; --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Malgun Gothic",sans-serif;
+    background:
+      radial-gradient(circle, var(--board-dot) 1.6px, transparent 1.7px) 0 0/26px 26px,
+      var(--board);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 64px}
+
+  /* ---------- header ---------- */
+  header.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;padding:14px 2px 18px}
+  .eyebrow{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--accent);margin:0 0 6px}
+  h1{margin:0;font-size:clamp(26px,5vw,40px);line-height:1.15;letter-spacing:-.02em}
+  .sub{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.55;max-width:640px}
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    min-height:42px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+    background:var(--chip);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:7px;
+    box-shadow:0 2px 8px rgba(23,53,46,.08);
+  }
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  /* ---------- panels ---------- */
+  .tabs{
+    display:flex;gap:6px;width:fit-content;max-width:100%;margin:2px 0 18px;padding:5px;
+    background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);
+  }
+  .tabs button{
+    border:0;background:transparent;min-height:44px;padding:9px 22px;border-radius:999px;
+    font-weight:800;font-size:15px;color:var(--muted);white-space:nowrap;
+  }
+  .tabs button.on{background:var(--accent);color:var(--accent-ink)}
+  .tabs button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  @media(max-width:520px){.tabs{width:100%}.tabs button{flex:1;padding:9px 10px}}
+  .roster-panel{margin-bottom:4px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px}
+  .panel h2{margin:0 0 4px;font-size:19px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  .panel .hint{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .count-badge{font-size:12.5px;font-weight:800;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+  .panel-head h2{margin:0}
+  .btn.small{min-height:38px;padding:7px 14px;font-size:13.5px;box-shadow:none}
+  .panel-head + .hint{margin-bottom:12px}
+  .add-wrap{margin-bottom:16px}
+  #roster{margin-top:0}
+  #rosterEmpty{margin-top:0}
+
+  form.row{display:flex;gap:8px;flex-wrap:wrap}
+  form.row input[type=text]{flex:1 1 140px}
+  input[type=text],input[type=url],input[type=date],select,textarea{
+    min-height:44px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--input);font-size:15px;width:100%;
+  }
+  textarea{min-height:84px;resize:vertical;line-height:1.55}
+  label.f{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+  label.f small{color:var(--muted);font-weight:500}
+
+  .roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .teacher-chip{
+    display:inline-flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:999px;
+    border:1.5px solid var(--line);background:var(--input);font-weight:700;font-size:14.5px;
+  }
+  .teacher-chip .info{color:var(--muted);font-weight:500;font-size:12.5px}
+  .avatar{
+    width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;
+    font-size:14px;font-weight:800;flex:none;
+  }
+  .chip-x{border:0;background:transparent;color:var(--muted);width:36px;height:36px;border-radius:50%;font-size:16px;line-height:1}
+  .empty{color:var(--muted);font-size:14px;line-height:1.6;border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;margin-top:16px}
+
+  /* ---------- attendance matrix ---------- */
+  .att-summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .att-summary span{font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .att-summary span.alert{background:var(--warn-soft);color:var(--warn)}
+  .att-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--input)}
+  table.att{border-collapse:separate;border-spacing:0;width:100%}
+  table.att th,table.att td{padding:8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:middle}
+  table.att th:last-child,table.att td:last-child{border-right:0}
+  table.att tbody tr:last-child td{border-bottom:0}
+  table.att thead th{background:var(--accent-soft);text-align:center;font-size:14.5px}
+  table.att thead th .t-name{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;white-space:nowrap}
+  table.att thead th .t-info{display:block;color:var(--muted);font-weight:500;font-size:11.5px;margin-top:2px;white-space:nowrap}
+  table.att thead th .t-count{display:block;color:var(--accent);font-weight:700;font-size:11.5px;margin-top:2px;white-space:nowrap}
+  table.att .avatar{width:26px;height:26px;font-size:12px}
+  table.att th.date-col,table.att th.row-date{
+    position:sticky;left:0;z-index:2;width:128px;min-width:128px;text-align:left;
+    background:var(--card);box-shadow:1px 0 0 var(--line);
+  }
+  table.att thead th.date-col{background:var(--accent-soft);z-index:3}
+  table.att th.row-date .sess-no{display:block;font-size:11.5px;font-weight:800;color:var(--accent);letter-spacing:.02em}
+  table.att th.row-date .sess-date{display:block;font-size:14.5px;font-weight:800;margin-top:1px;white-space:nowrap}
+  table.att th.row-date .sess-del{
+    border:0;background:transparent;color:var(--muted);width:32px;height:32px;border-radius:50%;
+    font-size:15px;line-height:1;padding:0;margin-top:2px;
+  }
+  table.att td.cell{min-width:96px;text-align:center}
+  table.att td.cell select{
+    width:100%;min-height:42px;padding:8px 6px;border:1.5px solid var(--line);border-radius:11px;
+    background:var(--card);color:var(--muted);font-weight:800;font-size:14.5px;text-align:center;
+    text-align-last:center;appearance:none;-webkit-appearance:none;cursor:pointer;
+  }
+  table.att td.cell select[data-status="출석"]{background:var(--accent);border-color:transparent;color:#fff}
+  table.att td.cell select[data-status="지각"]{background:var(--amber);border-color:transparent;color:#fff}
+  table.att td.cell select[data-status="조퇴"]{background:var(--pink);border-color:transparent;color:#fff}
+  table.att td.cell select[data-status="출장"]{background:var(--blue);border-color:transparent;color:#fff}
+  table.att td.cell select[data-status="결석"]{background:var(--danger);border-color:transparent;color:#fff}
+  table.att tr.add-row td{padding:10px;background:var(--card)}
+  .add-session-btn{
+    width:100%;min-height:48px;border:1.5px dashed var(--line);border-radius:12px;background:transparent;
+    font-weight:800;font-size:15px;color:var(--accent);
+  }
+  .add-session-btn:hover{background:var(--accent-soft)}
+  .add-date-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .add-date-form label{font-weight:800;font-size:14.5px}
+  .add-date-form input[type=date]{flex:1 1 180px;width:auto}
+
+  /* ---------- wall ---------- */
+  .wall-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:26px 2px 14px}
+  .wall-head h2{margin:0;font-size:24px;letter-spacing:-.02em}
+  .wall-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .filters input[type=text]{width:190px}
+  .filters select{width:auto}
+
+  .composer{margin-bottom:18px}
+  .composer-grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:760px){
+    .composer-grid{grid-template-columns:1fr 1fr}
+    .composer-grid .wide{grid-column:1/-1}
+  }
+  .img-preview{margin-top:10px;display:none}
+  .img-preview img{max-width:100%;max-height:220px;border-radius:14px;border:1px solid var(--line);display:block}
+  input[type=file]{font-size:14px;padding:10px 0;min-height:44px;width:100%}
+  .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .form-error{display:none;color:var(--danger);font-weight:700;font-size:14px;margin:12px 0 0}
+
+  .wall{columns:1;column-gap:16px}
+  @media(min-width:640px){.wall{columns:2}}
+  @media(min-width:1024px){.wall{columns:3}}
+  .post{
+    break-inside:avoid;margin:0 0 16px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;box-shadow:var(--shadow);overflow:hidden;position:relative;
+  }
+  .post .bar{height:7px}
+  .post img.cover{width:100%;display:block;max-height:340px;object-fit:cover}
+  .post .body{padding:16px 18px 18px}
+  .post .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+  .badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;color:#fff}
+  .badge.session{background:var(--accent-soft);color:var(--accent)}
+  .post h3{margin:0 0 8px;font-size:18px;line-height:1.35;letter-spacing:-.01em}
+  .post .desc{margin:0;color:var(--muted);font-size:14.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .post .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .post .author{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+  .post .date{color:var(--muted);font-size:12.5px;font-weight:500}
+  .post a.open{
+    display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:999px;
+    background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:14px;text-decoration:none;
+  }
+  .post .del{
+    position:absolute;top:14px;right:12px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+    background:var(--card);color:var(--muted);font-size:16px;opacity:.92;
+  }
+  .wall-empty{
+    border:2px dashed var(--line);border-radius:20px;padding:44px 22px;text-align:center;color:var(--muted);
+    background:color-mix(in srgb, var(--card) 55%, transparent);
+  }
+  .wall-empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px}
+  .wall-empty p{margin:0;line-height:1.65;font-size:14.5px}
+
+  details.guide{
+    margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 20px;
+  }
+  details.guide summary{min-height:48px;display:flex;align-items:center;font-weight:800;font-size:15.5px;cursor:pointer}
+  details.guide .inner{padding:0 0 18px;color:var(--muted);font-size:14.5px;line-height:1.75}
+  details.guide b{color:var(--ink)}
+  details.guide ul{margin:8px 0;padding-left:20px}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:var(--ink);color:var(--board);
+    padding:12px 20px;border-radius:999px;font-weight:700;font-size:14.5px;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:50;max-width:calc(100vw - 32px);text-align:center;
+    box-shadow:0 12px 32px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: dark){.toast{background:#e6f2ed;color:#10201b}}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="eyebrow">교사 전문적 학습공동체</p>
+      <h1>AI로 만드는 나만의 미니앱</h1>
+      <p class="sub">수업과 교사 생활을 바꾸는 작은 도구 — 선생님 명단과 출석을 기록하고, 각자 만든 것을 담벼락에 붙여 공유합니다.</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="exportBtn" type="button">⬇ 기록 내보내기</button>
+      <button class="btn" id="importBtn" type="button">⬆ 기록 불러오기</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden />
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="보기 전환">
+    <button type="button" id="tabWall" role="tab" aria-selected="true" class="on">📌 담벼락</button>
+    <button type="button" id="tabAttendance" role="tab" aria-selected="false">🗓️ 출석부</button>
+  </nav>
+
+  <div id="viewWall">
+    <!-- 선생님 명단 -->
+    <section class="panel roster-panel" aria-labelledby="rosterTitle">
+      <div class="panel-head">
+        <h2 id="rosterTitle">👩‍🏫 선생님 명단 <span class="count-badge" id="rosterCount">0명</span></h2>
+        <button class="btn small" id="toggleTeacherAdd" type="button" aria-expanded="false" aria-controls="teacherAddWrap">＋ 선생님 추가</button>
+      </div>
+      <p class="hint">회원이 정해지는 대로 추가하세요. 추가가 끝나면 추가란은 접어둘 수 있고, 나중에 바뀌면 이름 옆 × 로 빼면 됩니다.</p>
+      <div class="add-wrap" id="teacherAddWrap" hidden>
+        <form class="row" id="teacherForm">
+          <input type="text" id="teacherName" placeholder="이름 (예: 김민준)" autocomplete="off" aria-label="선생님 이름" />
+          <input type="text" id="teacherInfo" placeholder="담당·과목 (선택)" autocomplete="off" aria-label="담당 또는 과목" />
+          <button class="btn primary" type="submit">＋ 추가</button>
+        </form>
+      </div>
+      <div class="roster" id="roster"></div>
+      <div class="empty" id="rosterEmpty">아직 등록된 선생님이 없어요.<br />“＋ 선생님 추가”를 눌러 한 분씩 추가해 주세요.</div>
+    </section>
+
+  <!-- 담벼락 -->
+  <div class="wall-head">
+    <div>
+      <h2>📌 우리들의 담벼락</h2>
+      <p>어떤 AI로 무엇을 만들었는지, 링크와 이미지로 붙여 주세요. 미완성이어도 좋아요.</p>
+    </div>
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="검색 (제목·선생님·AI)" aria-label="게시물 검색" />
+      <select id="aiFilter" aria-label="AI 도구로 거르기"><option value="">모든 AI</option></select>
+      <button class="btn primary" id="toggleComposer" type="button">＋ 내 기록 붙이기</button>
+    </div>
+  </div>
+
+  <section class="panel composer" id="composer" hidden aria-labelledby="composerTitle">
+    <h2 id="composerTitle">✏️ 새 기록 붙이기</h2>
+    <p class="hint">만든 도구 링크와 화면 이미지를 함께 남기면 다른 선생님이 바로 써볼 수 있어요.</p>
+    <form id="postForm">
+      <div class="composer-grid">
+        <div>
+          <label class="f" for="postTeacher">선생님 이름</label>
+          <input type="text" id="postTeacher" list="teacherList" placeholder="예: 김민준" autocomplete="off" />
+          <datalist id="teacherList"></datalist>
+        </div>
+        <div>
+          <label class="f" for="postAi">사용한 AI</label>
+          <input type="text" id="postAi" list="aiList" placeholder="예: ChatGPT, Claude, Gemini…" autocomplete="off" />
+          <datalist id="aiList">
+            <option value="ChatGPT"></option><option value="Claude"></option><option value="Gemini"></option>
+            <option value="Muse"></option><option value="NotebookLM"></option><option value="v0"></option>
+            <option value="Lovable"></option><option value="Replit"></option><option value="Canva AI"></option>
+            <option value="뤼튼"></option>
+          </datalist>
+        </div>
+        <div class="wide">
+          <label class="f" for="postTitle">무엇을 만들었나요? <small>(제목)</small></label>
+          <input type="text" id="postTitle" placeholder="예: 발표 순서 추첨기 — 중복 없이 한 번씩 뽑아요" autocomplete="off" />
+        </div>
+        <div class="wide">
+          <label class="f" for="postDesc">어떻게 만들었고, 써보니 어땠나요? <small>(선택)</small></label>
+          <textarea id="postDesc" placeholder="어떤 불편에서 시작했는지, AI에게 어떻게 시켰는지, 수업에서 써본 반응과 다음에 고칠 점을 적어 주세요."></textarea>
+        </div>
+        <div>
+          <label class="f" for="postLink">링크 <small>(만든 앱·사이트 주소)</small></label>
+          <input type="text" inputmode="url" id="postLink" placeholder="https://… (주소만 붙여넣어도 돼요)" autocomplete="off" />
+        </div>
+        <div>
+          <label class="f" for="postSession">차시</label>
+          <select id="postSession"></select>
+        </div>
+        <div>
+          <label class="f" for="postImageUrl">이미지 주소 <small>(선택)</small></label>
+          <input type="text" inputmode="url" id="postImageUrl" placeholder="https://…/screenshot.png" autocomplete="off" />
+        </div>
+        <div>
+          <label class="f" for="postImageFile">또는 이미지 파일 올리기 <small>(선택)</small></label>
+          <input type="file" id="postImageFile" accept="image/*" />
+        </div>
+      </div>
+      <div class="img-preview" id="imgPreview"><img alt="첨부 이미지 미리보기" /></div>
+      <p class="form-error" id="formError"></p>
+      <div class="form-actions">
+        <button class="btn primary" type="submit">담벼락에 붙이기</button>
+        <button class="btn" type="button" id="cancelComposer">닫기</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="wall" id="wall"></div>
+  <div class="wall-empty" id="wallEmpty">
+    <strong>아직 붙은 기록이 없어요</strong>
+    <p>첫 미니앱을 만든 선생님이 위의 “＋ 내 기록 붙이기”로<br />링크와 이미지를 남겨 주세요.</p>
+  </div>
+
+  <details class="guide">
+    <summary>💾 GitHub에 저장할 수 있나요? — 저장 방식 안내</summary>
+    <div class="inner">
+      <p><b>GitHub Pages만으로는 입력 내용이 자동 저장되지 않아요.</b> Pages는 완성된 페이지를 보여주는 정적 호스팅이라, 선생님들이 입력한 명단·출석·게시물을 받아둘 서버가 없습니다. 그래서 이 페이지는 아래 방식으로 기록을 지킵니다.</p>
+      <ul>
+        <li><b>기록 내보내기</b>를 누르면 명단·출석·담벼락 전체가 JSON 파일 하나로 저장돼요. 이 파일을 GitHub 저장소에 커밋해 두면 그게 곧 백업이자 공유본이 됩니다.</li>
+        <li>다음 모임에서는 <b>기록 불러오기</b>로 그 파일을 열면 이어서 쓸 수 있어요.</li>
+        <li>여러 선생님이 각자 기기에서 동시에 쓰고 실시간으로 모이게 하려면 Firebase·Supabase 같은 데이터베이스 연결이 필요해요. GitHub API 토큰을 페이지에 넣는 방식은 토큰이 그대로 노출돼 권장하지 않습니다.</li>
+      </ul>
+      <p>학생 이름·사진 등 개인정보는 게시물과 이미지에 넣지 말아 주세요.</p>
+    </div>
+  </details>
+  </div><!-- /viewWall -->
+
+  <!-- 출석부 (탭을 눌러야 보임) -->
+  <section id="viewAttendance" hidden aria-labelledby="attTitle">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="attTitle">🗓️ 출석부 <span class="count-badge" id="attCount">0차시</span></h2>
+      </div>
+      <p class="hint">가로줄은 선생님, 세로줄은 날짜예요. 칸을 눌러 출석·지각·조퇴·출장·결석을 고르면 한꺼번에 기록돼요. 맨 아래 “＋ 차시 추가”를 눌러 날짜를 골라 차시를 늘리고, 날짜 옆 × 로 잘못 넣은 차시를 지울 수 있어요.</p>
+      <div class="att-summary" id="attSummary"></div>
+      <div class="att-table-wrap" id="attTableWrap"></div>
+      <div class="empty" id="attEmpty">선생님 명단을 먼저 추가하면 여기에 출석표가 생겨요.<br />담벼락 탭의 “＋ 선생님 추가”에서 추가해 주세요.</div>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var COLORS = ["#0e7c66","#e75480","#2f6fed","#e8930c","#7c4dff","#0e9594","#c2185b","#5e35b1"];
+  var STATUSES = ["출석","지각","조퇴","출장","결석"];
+  var SESSION_NAMES = ["오리엔테이션","프롬프트 기초","첫 미니앱","개인 기획","제작 1","현장 적용·피드백","개선과 완성","배포와 자료화","성과 발표회","정리와 다음 계획"];
+
+  var state = { teachers: [], attendance: [], posts: [] };
+  var uploadedImage = "";
+
+  function $(id){ return document.getElementById(id); }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function colorFor(name){
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return COLORS[h % COLORS.length];
+  }
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- session selects ---------- */
+  function fillSessions(sel, withNone){
+    sel.innerHTML = "";
+    if (withNone){
+      var o = document.createElement("option");
+      o.value = ""; o.textContent = "차시 없음";
+      sel.appendChild(o);
+    }
+    SESSION_NAMES.forEach(function(name, i){
+      var opt = document.createElement("option");
+      opt.value = String(i + 1);
+      opt.textContent = (i + 1) + "차시 · " + name;
+      sel.appendChild(opt);
+    });
+  }
+  fillSessions($("postSession"), true);
+
+  /* ---------- teachers ---------- */
+  function renderRoster(){
+    var box = $("roster");
+    box.innerHTML = "";
+    $("rosterCount").textContent = state.teachers.length + "명";
+    $("rosterEmpty").style.display = state.teachers.length ? "none" : "block";
+    var dl = $("teacherList");
+    dl.innerHTML = "";
+    state.teachers.forEach(function(t){
+      var chip = document.createElement("span");
+      chip.className = "teacher-chip";
+      chip.innerHTML =
+        '<span class="avatar" style="background:' + colorFor(t.name) + '">' + esc(t.name.slice(0,1)) + "</span>" +
+        "<span>" + esc(t.name) + (t.info ? ' <span class="info">' + esc(t.info) + "</span>" : "") + "</span>" +
+        '<button type="button" class="chip-x" aria-label="' + esc(t.name) + ' 선생님 명단에서 빼기">×</button>';
+      chip.querySelector(".chip-x").addEventListener("click", function(){
+        state.teachers = state.teachers.filter(function(x){ return x.id !== t.id; });
+        renderAll();
+        toast(t.name + " 선생님을 명단에서 뺐어요.");
+      });
+      box.appendChild(chip);
+      var opt = document.createElement("option");
+      opt.value = t.name;
+      dl.appendChild(opt);
+    });
+  }
+
+  $("toggleTeacherAdd").addEventListener("click", function(){
+    var wrap = $("teacherAddWrap");
+    var opening = wrap.hidden;
+    wrap.hidden = !opening;
+    this.setAttribute("aria-expanded", String(opening));
+    this.textContent = opening ? "추가란 접기" : "＋ 선생님 추가";
+    if (opening) $("teacherName").focus();
+  });
+
+  $("teacherForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = $("teacherName").value.trim();
+    var info = $("teacherInfo").value.trim();
+    if (!name){ toast("선생님 이름을 입력해 주세요."); $("teacherName").focus(); return; }
+    if (state.teachers.some(function(t){ return t.name === name; })){
+      toast("이미 명단에 있는 이름이에요."); return;
+    }
+    state.teachers.push({ id: uid(), name: name, info: info });
+    $("teacherName").value = ""; $("teacherInfo").value = "";
+    $("teacherName").focus();
+    renderAll();
+    toast(name + " 선생님을 추가했어요.");
+  });
+
+  /* ---------- tabs ---------- */
+  function showView(name){
+    var att = name === "attendance";
+    $("viewWall").hidden = att;
+    $("viewAttendance").hidden = !att;
+    $("tabWall").setAttribute("aria-selected", String(!att));
+    $("tabAttendance").setAttribute("aria-selected", String(att));
+    $("tabWall").classList.toggle("on", !att);
+    $("tabAttendance").classList.toggle("on", att);
+    if (att) renderAttendance();
+  }
+  $("tabWall").addEventListener("click", function(){ showView("wall"); });
+  $("tabAttendance").addEventListener("click", function(){ showView("attendance"); });
+
+  /* ---------- attendance matrix ---------- */
+  /* state.attendance: [{ id, date: "2026-12-30", records: { teacherId: "출석" } }] */
+  var addingDate = false;
+
+  function todayIso(){
+    var d = new Date();
+    var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+    var day = String(d.getDate()); if (day.length < 2) day = "0" + day;
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+  function sortedSessions(){
+    return state.attendance.slice().sort(function(a, b){
+      return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0);
+    });
+  }
+  function fmtDate(iso){
+    var d = new Date(iso + "T00:00:00");
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
+  }
+  function presentCount(teacherId){
+    var n = 0;
+    state.attendance.forEach(function(s){
+      if (s.records[teacherId] === "출석") n++;
+    });
+    return n;
+  }
+  function renderAttSummary(sessions){
+    var sum = $("attSummary");
+    sum.innerHTML = "";
+    if (!state.teachers.length) return;
+    if (!sessions.length){
+      var none = document.createElement("span");
+      none.textContent = "아직 등록된 차시가 없어요 — 맨 아래 버튼으로 날짜를 추가하세요";
+      sum.appendChild(none);
+      return;
+    }
+    var counts = {}, unmarked = 0;
+    STATUSES.forEach(function(s){ counts[s] = 0; });
+    sessions.forEach(function(sess){
+      state.teachers.forEach(function(t){
+        var st = sess.records[t.id] || "";
+        if (counts.hasOwnProperty(st)) counts[st]++;
+        else unmarked++;
+      });
+    });
+    var total = document.createElement("span");
+    total.textContent = "총 " + sessions.length + "차시";
+    sum.appendChild(total);
+    STATUSES.forEach(function(s){
+      if (!counts[s]) return;
+      var el = document.createElement("span");
+      if (s === "조퇴" || s === "출장" || s === "결석") el.className = "alert";
+      el.textContent = s + " " + counts[s];
+      sum.appendChild(el);
+    });
+    if (unmarked){
+      var el2 = document.createElement("span");
+      el2.textContent = "미기록 " + unmarked;
+      sum.appendChild(el2);
+    }
+  }
+
+  function renderAttendance(){
+    var wrap = $("attTableWrap");
+    var sessions = sortedSessions();
+    $("attCount").textContent = sessions.length + "차시";
+    $("attEmpty").style.display = state.teachers.length ? "none" : "block";
+    wrap.style.display = state.teachers.length ? "block" : "none";
+    renderAttSummary(sessions);
+    if (!state.teachers.length){ wrap.innerHTML = ""; return; }
+
+    var cols = state.teachers.length + 1;
+    var html = '<table class="att" style="min-width:' + (128 + state.teachers.length * 96) + 'px">';
+    html += "<thead><tr><th class=\"date-col\" scope=\"col\">날짜</th>";
+    state.teachers.forEach(function(t){
+      html += '<th scope="col"><span class="t-name">' +
+        '<span class="avatar" style="background:' + colorFor(t.name) + '">' + esc(t.name.slice(0, 1)) + "</span>" +
+        esc(t.name) + "</span>" +
+        (t.info ? '<span class="t-info">' + esc(t.info) + "</span>" : "") +
+        '<span class="t-count" data-count-for="' + esc(t.id) + '">출석 ' + presentCount(t.id) + "</span></th>";
+    });
+    html += "</tr></thead><tbody>";
+
+    sessions.forEach(function(sess, idx){
+      html += '<tr><th class="row-date" scope="row">' +
+        '<span class="sess-no">' + (idx + 1) + "차시</span>" +
+        '<span class="sess-date">' + esc(fmtDate(sess.date)) + "</span>" +
+        '<button type="button" class="sess-del" data-del="' + esc(sess.id) + '" aria-label="' +
+          esc(fmtDate(sess.date)) + ' 차시 지우기">×</button></th>';
+      state.teachers.forEach(function(t){
+        var st = sess.records[t.id] || "";
+        html += '<td class="cell"><select data-session="' + esc(sess.id) + '" data-teacher="' + esc(t.id) +
+          '" data-status="' + esc(st) + '" aria-label="' + esc(t.name) + " 선생님 " + esc(fmtDate(sess.date)) + ' 출결">' +
+          '<option value=""' + (st === "" ? " selected" : "") + ">－</option>";
+        STATUSES.forEach(function(s){
+          html += '<option value="' + s + '"' + (st === s ? " selected" : "") + ">" + s + "</option>";
+        });
+        html += "</select></td>";
+      });
+      html += "</tr>";
+    });
+
+    html += '<tr class="add-row"><td colspan="' + cols + '">';
+    if (addingDate){
+      html += '<form class="add-date-form" id="addDateForm">' +
+        '<label for="newSessionDate">차시 날짜</label>' +
+        '<input type="date" id="newSessionDate" value="' + todayIso() + '" />' +
+        '<button class="btn primary small" type="submit">이 날짜로 추가</button>' +
+        '<button class="btn small" type="button" id="cancelAddDate">취소</button></form>';
+    } else {
+      html += '<button type="button" class="add-session-btn" id="addSessionBtn">＋ 차시 추가</button>';
+    }
+    html += "</td></tr></tbody></table>";
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll("select[data-session]").forEach(function(sel){
+      sel.addEventListener("change", function(){
+        var sess = state.attendance.filter(function(s){ return s.id === sel.dataset.session; })[0];
+        if (!sess) return;
+        if (sel.value) sess.records[sel.dataset.teacher] = sel.value;
+        else delete sess.records[sel.dataset.teacher];
+        sel.dataset.status = sel.value;
+        var badge = wrap.querySelector('[data-count-for="' + sel.dataset.teacher + '"]');
+        if (badge) badge.textContent = "출석 " + presentCount(sel.dataset.teacher);
+        renderAttSummary(sortedSessions());
+      });
+    });
+    wrap.querySelectorAll("[data-del]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var sess = state.attendance.filter(function(s){ return s.id === btn.dataset.del; })[0];
+        state.attendance = state.attendance.filter(function(s){ return s.id !== btn.dataset.del; });
+        renderAttendance();
+        toast((sess ? fmtDate(sess.date) + " " : "") + "차시를 지웠어요.");
+      });
+    });
+    var addBtn = $("addSessionBtn");
+    if (addBtn) addBtn.addEventListener("click", function(){
+      addingDate = true;
+      renderAttendance();
+      var input = $("newSessionDate");
+      if (input) input.focus();
+    });
+    var form = $("addDateForm");
+    if (form) form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var date = $("newSessionDate").value;
+      if (!date){ toast("날짜를 선택해 주세요."); return; }
+      if (state.attendance.some(function(s){ return s.date === date; })){
+        toast(fmtDate(date) + " 차시가 이미 있어요.");
+        return;
+      }
+      state.attendance.push({ id: uid(), date: date, records: {} });
+      addingDate = false;
+      renderAttendance();
+      toast(fmtDate(date) + " 차시를 추가했어요.");
+    });
+    var cancel = $("cancelAddDate");
+    if (cancel) cancel.addEventListener("click", function(){
+      addingDate = false;
+      renderAttendance();
+    });
+  }
+
+  /* 옛 형식(날짜|차시 객체)으로 내보낸 기록도 불러올 수 있게 변환 */
+  function normalizeAttendance(data){
+    var out = [];
+    function cleanRecords(records){
+      var clean = {};
+      if (!records || typeof records !== "object") return clean;
+      Object.keys(records).forEach(function(id){
+        var v = records[id];
+        var st = (v && typeof v === "object") ? v.status : v;
+        if (STATUSES.indexOf(st) !== -1) clean[id] = st;
+      });
+      return clean;
+    }
+    if (Array.isArray(data)){
+      data.forEach(function(s){
+        if (s && typeof s.date === "string" && s.date){
+          out.push({ id: s.id || uid(), date: s.date, records: cleanRecords(s.records) });
+        }
+      });
+    } else if (data && typeof data === "object"){
+      Object.keys(data).forEach(function(k){
+        var a = data[k];
+        if (!a || typeof a.date !== "string" || !a.date) return;
+        var existing = out.filter(function(s){ return s.date === a.date; })[0];
+        var recs = cleanRecords(a.records);
+        if (existing){
+          Object.keys(recs).forEach(function(id){ existing.records[id] = recs[id]; });
+        } else {
+          out.push({ id: uid(), date: a.date, records: recs });
+        }
+      });
+    }
+    return out;
+  }
+
+
+  /* ---------- wall ---------- */
+  function renderAiFilter(){
+    var sel = $("aiFilter");
+    var cur = sel.value;
+    var ais = [];
+    state.posts.forEach(function(p){
+      if (p.ai && ais.indexOf(p.ai) === -1) ais.push(p.ai);
+    });
+    sel.innerHTML = '<option value="">모든 AI</option>';
+    ais.sort().forEach(function(ai){
+      var o = document.createElement("option");
+      o.value = ai; o.textContent = ai;
+      sel.appendChild(o);
+    });
+    sel.value = ais.indexOf(cur) !== -1 ? cur : "";
+  }
+
+  function renderWall(){
+    renderAiFilter();
+    var q = $("searchInput").value.trim().toLowerCase();
+    var aiF = $("aiFilter").value;
+    var posts = state.posts.filter(function(p){
+      if (aiF && p.ai !== aiF) return false;
+      if (!q) return true;
+      return (p.title + " " + p.teacher + " " + p.ai + " " + p.desc).toLowerCase().indexOf(q) !== -1;
+    });
+    var wall = $("wall");
+    wall.innerHTML = "";
+    $("wallEmpty").style.display = posts.length ? "none" : "block";
+    if (!posts.length && state.posts.length){
+      $("wallEmpty").querySelector("strong").textContent = "조건에 맞는 기록이 없어요";
+      $("wallEmpty").querySelector("p").textContent = "검색어나 AI 필터를 바꿔 보세요.";
+    } else if (!state.posts.length){
+      $("wallEmpty").querySelector("strong").textContent = "아직 붙은 기록이 없어요";
+      $("wallEmpty").querySelector("p").innerHTML = "첫 미니앱을 만든 선생님이 위의 “＋ 내 기록 붙이기”로<br />링크와 이미지를 남겨 주세요.";
+    }
+
+    posts.forEach(function(p){
+      var card = document.createElement("article");
+      card.className = "post";
+      var c = colorFor(p.teacher || p.title);
+      var dateStr = p.created ? new Date(p.created).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }) : "";
+      var safeLink = safeUrl(p.link, false);
+      var safeImage = safeUrl(p.image, true);
+      card.innerHTML =
+        '<div class="bar" style="background:' + c + '"></div>' +
+        (safeImage ? '<img class="cover" src="' + esc(safeImage) + '" alt="' + esc(p.title) + ' 이미지" loading="lazy" />' : "") +
+        '<button type="button" class="del" aria-label="이 기록 지우기">×</button>' +
+        '<div class="body">' +
+          '<div class="meta">' +
+            (p.ai ? '<span class="badge" style="background:' + c + '">' + esc(p.ai) + "</span>" : "") +
+            (p.session ? '<span class="badge session">' + esc(p.session) + "차시 · " + esc(SESSION_NAMES[Number(p.session) - 1] || "") + "</span>" : "") +
+          "</div>" +
+          "<h3>" + esc(p.title) + "</h3>" +
+          (p.desc ? '<p class="desc">' + esc(p.desc) + "</p>" : "") +
+          '<div class="foot">' +
+            '<span class="author"><span class="avatar" style="background:' + c + '">' + esc((p.teacher || "?").slice(0,1)) + "</span>" +
+            esc(p.teacher || "이름 없음") + (dateStr ? ' <span class="date">' + dateStr + "</span>" : "") + "</span>" +
+            (safeLink ? '<a class="open" href="' + esc(safeLink) + '" target="_blank" rel="noopener noreferrer">열어보기 ↗</a>' : "") +
+          "</div>" +
+        "</div>";
+      card.querySelector(".del").addEventListener("click", function(){
+        state.posts = state.posts.filter(function(x){ return x.id !== p.id; });
+        renderWall();
+        toast("기록을 지웠어요.");
+      });
+      var img = card.querySelector("img.cover");
+      if (img) img.addEventListener("error", function(){ img.remove(); });
+      wall.appendChild(card);
+    });
+  }
+
+  $("searchInput").addEventListener("input", renderWall);
+  $("aiFilter").addEventListener("change", renderWall);
+
+  /* ---------- composer ---------- */
+  var composer = $("composer");
+  $("toggleComposer").addEventListener("click", function(){
+    composer.hidden = !composer.hidden;
+    if (!composer.hidden){
+      composer.scrollIntoView({ behavior: "smooth", block: "start" });
+      $("postTeacher").focus({ preventScroll: true });
+    }
+  });
+  $("cancelComposer").addEventListener("click", function(){ composer.hidden = true; });
+
+  $("postImageFile").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    uploadedImage = "";
+    $("imgPreview").style.display = "none";
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024){
+      toast("이미지가 너무 커요. 4MB 이하로 올려 주세요.");
+      this.value = "";
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(){
+      uploadedImage = String(reader.result || "");
+      var prev = $("imgPreview");
+      prev.querySelector("img").src = uploadedImage;
+      prev.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+  });
+  $("postImageUrl").addEventListener("input", function(){
+    var url = safeUrl(this.value, false);
+    var prev = $("imgPreview");
+    if (url && !uploadedImage){
+      prev.querySelector("img").src = url;
+      prev.style.display = "block";
+    } else if (!uploadedImage){
+      prev.style.display = "none";
+    }
+  });
+
+  function safeUrl(url, allowDataImage){
+    url = String(url == null ? "" : url).trim();
+    if (!url) return "";
+    if (allowDataImage && /^data:image\//i.test(url)) return url;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+    try {
+      var parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      return parsed.href;
+    } catch (e) { return ""; }
+  }
+  function normalizeLink(url){ return safeUrl(url, false); }
+
+  $("postForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var teacher = $("postTeacher").value.trim();
+    var title = $("postTitle").value.trim();
+    var err = $("formError");
+    if (!teacher || !title){
+      err.textContent = "선생님 이름과 만든 것의 제목은 꼭 적어 주세요.";
+      err.style.display = "block";
+      return;
+    }
+    err.style.display = "none";
+    state.posts.unshift({
+      id: uid(),
+      teacher: teacher,
+      ai: $("postAi").value.trim(),
+      title: title,
+      desc: $("postDesc").value.trim(),
+      link: normalizeLink($("postLink").value),
+      session: $("postSession").value,
+      image: uploadedImage || normalizeLink($("postImageUrl").value),
+      created: new Date().toISOString()
+    });
+    if (!state.teachers.some(function(t){ return t.name === teacher; })){
+      state.teachers.push({ id: uid(), name: teacher, info: "" });
+    }
+    e.target.reset();
+    uploadedImage = "";
+    $("imgPreview").style.display = "none";
+    composer.hidden = true;
+    renderAll();
+    toast("담벼락에 붙였어요. 기록 내보내기로 저장해 두세요.");
+    $("wall").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  /* ---------- export / import ---------- */
+  $("exportBtn").addEventListener("click", function(){
+    var data = {
+      app: "ai-miniapp-jeonhaggong-wall",
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      teachers: state.teachers,
+      attendance: state.attendance,
+      posts: state.posts
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "전학공_기록_" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast("기록 파일을 내려받았어요. GitHub 저장소에 커밋해 두세요.");
+  });
+
+  $("importBtn").addEventListener("click", function(){ $("importFile").click(); });
+  $("importFile").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try {
+        var data = JSON.parse(String(reader.result || ""));
+        if (!data || !Array.isArray(data.teachers) || !Array.isArray(data.posts)){
+          throw new Error("bad format");
+        }
+        state.teachers = data.teachers;
+        state.posts = data.posts;
+        state.attendance = normalizeAttendance(data.attendance);
+        renderAll();
+        toast("기록을 불러왔어요. 선생님 " + state.teachers.length + "명, 게시물 " + state.posts.length + "개.");
+      } catch (err) {
+        toast("이 파일은 전학공 기록 파일이 아니에요.");
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  function renderAll(){
+    renderRoster();
+    renderAttendance();
+    renderWall();
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>
