@@ -108,9 +108,6 @@
   .empty{color:var(--muted);font-size:14px;line-height:1.6;border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;margin-top:16px}
 
   /* ---------- attendance matrix ---------- */
-  .att-summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-  .att-summary span{font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
-  .att-summary span.alert{background:var(--warn-soft);color:var(--warn)}
   .att-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--input)}
   table.att{border-collapse:separate;border-spacing:0;width:100%}
   table.att th,table.att td{padding:8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:middle}
@@ -119,7 +116,6 @@
   table.att thead th{background:var(--accent-soft);text-align:center;font-size:14.5px}
   table.att thead th .t-name{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;white-space:nowrap}
   table.att thead th .t-info{display:block;color:var(--muted);font-weight:500;font-size:11.5px;margin-top:2px;white-space:nowrap}
-  table.att thead th .t-count{display:block;color:var(--accent);font-weight:700;font-size:11.5px;margin-top:2px;white-space:nowrap}
   table.att .avatar{width:26px;height:26px;font-size:12px}
   table.att th.date-col,table.att th.row-date{
     position:sticky;left:0;z-index:2;width:128px;min-width:128px;text-align:left;
@@ -152,6 +148,16 @@
   .add-date-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .add-date-form label{font-weight:800;font-size:14.5px}
   .add-date-form input[type=date]{flex:1 1 180px;width:auto}
+  table.att tfoot th,table.att tfoot td{
+    background:var(--accent-soft);border-bottom:0;border-top:2px solid var(--line);
+    padding:12px 8px;text-align:center;vertical-align:middle;
+  }
+  table.att tfoot th.total-label{
+    position:sticky;left:0;z-index:2;text-align:left;font-size:14.5px;font-weight:800;
+    color:var(--accent);box-shadow:1px 0 0 var(--line);white-space:nowrap;
+  }
+  table.att tfoot td.total-days{font-size:19px;font-weight:800;color:var(--accent);white-space:nowrap}
+  table.att tfoot td.total-days small{font-size:12.5px;font-weight:700;color:var(--muted)}
 
   /* ---------- wall ---------- */
   .wall-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:26px 2px 14px}
@@ -359,8 +365,7 @@
       <div class="panel-head">
         <h2 id="attTitle">🗓️ 출석부 <span class="count-badge" id="attCount">0차시</span></h2>
       </div>
-      <p class="hint">가로줄은 선생님, 세로줄은 날짜예요. 칸을 눌러 출석·지각·조퇴·출장·결석을 고르면 한꺼번에 기록돼요. 맨 아래 “＋ 차시 추가”를 눌러 날짜를 골라 차시를 늘리고, 날짜 옆 × 로 잘못 넣은 차시를 지울 수 있어요.</p>
-      <div class="att-summary" id="attSummary"></div>
+      <p class="hint">가로줄은 선생님, 세로줄은 날짜예요. 칸을 눌러 출석·지각·조퇴·출장·결석을 고르면 한꺼번에 기록돼요. 표 아래 “＋ 차시 추가”를 눌러 날짜를 골라 차시를 늘리고, 날짜 옆 × 로 잘못 넣은 차시를 지울 수 있어요. 맨 아래 줄에는 선생님별 총 출석일수가 숫자로 나와요.</p>
       <div class="att-table-wrap" id="attTableWrap"></div>
       <div class="empty" id="attEmpty">선생님 명단을 먼저 추가하면 여기에 출석표가 생겨요.<br />담벼락 탭의 “＋ 선생님 추가”에서 추가해 주세요.</div>
     </div>
@@ -656,42 +661,6 @@
     });
     return n;
   }
-  function renderAttSummary(sessions){
-    var sum = $("attSummary");
-    sum.innerHTML = "";
-    if (!state.teachers.length) return;
-    if (!sessions.length){
-      var none = document.createElement("span");
-      none.textContent = "아직 등록된 차시가 없어요 — 맨 아래 버튼으로 날짜를 추가하세요";
-      sum.appendChild(none);
-      return;
-    }
-    var counts = {}, unmarked = 0;
-    STATUSES.forEach(function(s){ counts[s] = 0; });
-    sessions.forEach(function(sess){
-      state.teachers.forEach(function(t){
-        var st = sess.records[t.id] || "";
-        if (counts.hasOwnProperty(st)) counts[st]++;
-        else unmarked++;
-      });
-    });
-    var total = document.createElement("span");
-    total.textContent = "총 " + sessions.length + "차시";
-    sum.appendChild(total);
-    STATUSES.forEach(function(s){
-      if (!counts[s]) return;
-      var el = document.createElement("span");
-      if (s === "조퇴" || s === "출장" || s === "결석") el.className = "alert";
-      el.textContent = s + " " + counts[s];
-      sum.appendChild(el);
-    });
-    if (unmarked){
-      var el2 = document.createElement("span");
-      el2.textContent = "미기록 " + unmarked;
-      sum.appendChild(el2);
-    }
-  }
-
   function renderAttendance(){
     var wrap = $("attTableWrap");
     var sessions = sortedSessions();
@@ -703,7 +672,6 @@
         : "선생님 명단을 먼저 추가하면 여기에 출석표가 생겨요.<br />담벼락 탭의 “＋ 선생님 추가”에서 추가해 주세요.";
     }
     wrap.style.display = state.teachers.length ? "block" : "none";
-    renderAttSummary(sessions);
     if (!state.teachers.length){ wrap.innerHTML = ""; return; }
 
     var cols = state.teachers.length + 1;
@@ -713,8 +681,7 @@
       html += '<th scope="col"><span class="t-name">' +
         '<span class="avatar" style="background:' + colorFor(t.name) + '">' + esc(t.name.slice(0, 1)) + "</span>" +
         esc(t.name) + "</span>" +
-        (t.info ? '<span class="t-info">' + esc(t.info) + "</span>" : "") +
-        '<span class="t-count" data-count-for="' + esc(t.id) + '">출석 ' + presentCount(t.id) + "</span></th>";
+        (t.info ? '<span class="t-info">' + esc(t.info) + "</span>" : "") + "</th>";
     });
     html += "</tr></thead><tbody>";
 
@@ -747,7 +714,14 @@
     } else {
       html += '<button type="button" class="add-session-btn" id="addSessionBtn">＋ 차시 추가</button>';
     }
-    html += "</td></tr></tbody></table>";
+    html += "</td></tr></tbody>";
+
+    html += '<tfoot><tr><th class="total-label" scope="row">총 출석일수</th>';
+    state.teachers.forEach(function(t){
+      html += '<td class="total-days" data-total-for="' + esc(t.id) + '">' +
+        presentCount(t.id) + "<small>일</small></td>";
+    });
+    html += "</tr></tfoot></table>";
     wrap.innerHTML = html;
 
     wrap.querySelectorAll("select[data-session]").forEach(function(sel){
@@ -779,9 +753,8 @@
             sess.records[teacherId] = next;
             if (row && row.id) sess.recordIds[teacherId] = row.id;
           }
-          var badge = wrap.querySelector('[data-count-for="' + teacherId + '"]');
-          if (badge) badge.textContent = "출석 " + presentCount(teacherId);
-          renderAttSummary(sortedSessions());
+          var totalCell = wrap.querySelector('[data-total-for="' + teacherId + '"]');
+          if (totalCell) totalCell.innerHTML = presentCount(teacherId) + "<small>일</small>";
         }).catch(function(err){
           sel.value = prev;
           sel.dataset.status = prev;
